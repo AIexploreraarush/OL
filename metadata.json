@@ -1,0 +1,6 @@
+{
+  "name": "OmniLens",
+  "description": "Real-time assistive audio guide for visually impaired users with live camera hazard detection, spatial clock-face guidance, and instant label reading.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
