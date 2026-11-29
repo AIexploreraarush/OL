@@ -34,6 +34,17 @@ function formatRemaining(sec: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+// Keep web navigation encrypted, including URLs supplied with an explicit http:// scheme.
+function httpsUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "http:") url.protocol = "https:";
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function WorkspaceTabs({
   tabs,
   activeTabId,
@@ -51,6 +62,7 @@ export function WorkspaceTabs({
 
   const selectedTab =
     tabs.find((t) => t.id === activeTabId) ?? tabs[0] ?? null;
+  const previewUrl = selectedTab?.url ? httpsUrl(selectedTab.url) : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +105,6 @@ export function WorkspaceTabs({
         </span>
       </div>
 
-      {/* Quick Open Tab / Search Form */}
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
         <input
           type="text"
@@ -101,7 +112,7 @@ export function WorkspaceTabs({
           onChange={(e) => setTabInput(e.target.value)}
           placeholder="Open URL or search topic (e.g. youtube.com)"
           aria-label="Open URL or search query in a new tab"
-          className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#171C24] text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+          className="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#171C24] text-sm text-slate-900 dark:text-slate-100"
         />
         <button
           type="submit"
@@ -113,7 +124,6 @@ export function WorkspaceTabs({
         </button>
       </form>
 
-      {/* Active Timers */}
       {timers.length > 0 && (
         <div className="space-y-2 pt-1">
           {timers.map((t) => (
@@ -154,7 +164,6 @@ export function WorkspaceTabs({
         </div>
       )}
 
-      {/* Open Tabs Strip */}
       {tabs.length > 0 ? (
         <div className="space-y-3">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -194,7 +203,6 @@ export function WorkspaceTabs({
             })}
           </div>
 
-          {/* Active Tab Content */}
           {selectedTab && (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0B0D10] p-4 space-y-3">
               <div className="flex items-start justify-between gap-3">
@@ -206,13 +214,12 @@ export function WorkspaceTabs({
                     {selectedTab.createdAt}
                   </p>
                 </div>
-
-                {selectedTab.url && (
+                {previewUrl && (
                   <a
-                    href={selectedTab.url}
+                    href={previewUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[38px] px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                    className="min-h-[38px] px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     <span>Open External</span>
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -220,7 +227,27 @@ export function WorkspaceTabs({
                 )}
               </div>
 
-              {selectedTab.summary && (
+              {previewUrl ? (
+                <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
+                  <iframe
+                    key={previewUrl}
+                    src={previewUrl}
+                    title={`Web preview: ${selectedTab.title}`}
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    className="h-[420px] w-full bg-white"
+                  />
+                  <p className="px-3 py-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    JavaScript is available in this web preview. Some websites block embedding; use Open External if the page does not load.
+                  </p>
+                </div>
+              ) : selectedTab.summary ? (
+                <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                  {selectedTab.summary}
+                </p>
+              ) : null}
+
+              {selectedTab.summary && previewUrl && (
                 <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                   {selectedTab.summary}
                 </p>
@@ -228,19 +255,22 @@ export function WorkspaceTabs({
 
               {selectedTab.links && selectedTab.links.length > 0 && (
                 <ul className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-                  {selectedTab.links.slice(0, 4).map((link, idx) => (
-                    <li key={`${link.uri}-${idx}`}>
-                      <a
-                        href={link.uri}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5 max-w-full"
-                      >
-                        <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{link.title}</span>
-                      </a>
-                    </li>
-                  ))}
+                  {selectedTab.links.slice(0, 4).map((link, idx) => {
+                    const linkUrl = httpsUrl(link.uri);
+                    return linkUrl ? (
+                      <li key={`${link.uri}-${idx}`}>
+                        <a
+                          href={linkUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1.5 max-w-full"
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{link.title}</span>
+                        </a>
+                      </li>
+                    ) : null;
+                  })}
                 </ul>
               )}
             </div>
@@ -252,7 +282,6 @@ export function WorkspaceTabs({
         </p>
       )}
 
-      {/* Saved Assistant Notes */}
       {notes.length > 0 && (
         <div
           id="notes-panel"
